@@ -4,8 +4,9 @@
   "name": "railwatch",
   "description": "Tests for the Inertia browser client the install generator copies into a host (lib/generators/railwatch/install/templates/railwatch.ts).",
   "devDependencies": {
-    "jsdom": "^26.1.0",
-    "vitest": "^4.1.12"
+    "jsdom": "^31.3.0",
+    "vitest": "^4.1.12",
+    "vite": "^8.3.7"
   },
   "scripts": {
     "test": "vitest run"
