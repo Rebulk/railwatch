@@ -29,7 +29,8 @@ RSpec.describe "development timing headers", type: :request do
     request = railwatch_records(:request).sole
     timing = server_timing
     expect(timing["db"]).to eq("dur" => format("%.1f", request[:db_runtime]), "desc" => "\"#{request[:counters][:queries]} queries\"")
-    expect(timing["view"]["dur"].to_f).to be_within(0.05).of(request[:view_runtime])
+    # Rounded to one decimal: 0.15 becomes 0.2, a hair over 0.05 away as floats.
+    expect(timing["view"]["dur"].to_f).to be_within(0.051).of(request[:view_runtime])
     # Measured as the response leaves the app, just before the record is finished.
     expect(timing["total"]["dur"].to_f).to be_between(timing["db"]["dur"].to_f, request[:duration] / 1000.0)
     expect(timing["other"]["dur"].to_f).to be >= 0
