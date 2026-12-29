@@ -29,6 +29,11 @@ module Railwatch
     # failure-context ring. Left uninitialized (nil) like the pairs below:
     # an execution that never fails must not pay a write for one that does.
     attr_accessor :exception_reported
+    # false once Railwatch.sample_details rolled this execution's children
+    # out; nil (uninitialized, like the above) when nothing asked.
+    attr_accessor :details_sampled
+    # true once something was logged at warn or above during it.
+    attr_accessor :warned
     # Set only when this execution started the process-global sampling
     # profiler (Railwatch.start_profile): the backend handle, plus whether the
     # head profile_sample roll -- rather than profile_slow_ms -- is what

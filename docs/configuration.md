@@ -88,6 +88,30 @@ so on. Programmatically, `Railwatch.sample(rate)` re-rolls the current
 execution's sampling decision. `Railwatch.dont_sample` forces it off.
 `Railwatch.sampling?` reads the current decision.
 
+### Details sampling
+
+`railwatch_sample` drops whole requests, so a busy route's request count
+reads low. For a route a device or a page calls every second, record every
+request and sample only what is under it:
+
+```ruby
+class DevicesController < ApplicationController
+  railwatch_sample_details 0.05, only: :heartbeat
+end
+```
+
+Every request still ships its own record: the count, duration, status and
+its counters (how many queries it ran) are exact. Its children (queries,
+cache events, transactions, logs, and so on) ship for 5% of the routine
+ones, so those pages count only that share. A request ships whole when it
+answered 4xx or 5xx, ran at least `tail_sample_slow_ms`, was kept with
+`Railwatch.keep!`, met an exception (handled or not), or logged at `warn` or
+above. A user, a session or a profile always ships. A record sent without its children carries
+`details_omitted`, the number left behind.
+
+`Railwatch.sample_details(rate)` does the same for the current execution,
+in a job for example.
+
 ### Tail-based sampling
 
 Head sampling decides at the *start* of an execution, before anything is

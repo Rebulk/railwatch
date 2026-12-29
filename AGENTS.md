@@ -86,6 +86,8 @@ Railwatch.on_unrecoverable { |error| Rails.error.report(error, handled: true) }
 outgoing_requests, logs. `reject_*`: queries, cache_events, mail,
 notifications, broadcasts, outgoing_requests, enqueued_jobs, logs.
 
+For a route called every second, `railwatch_sample_details 0.05, only: :heartbeat`
+keeps every request (true counts) and the queries of only a share of them.
 Per action, in a controller class body: `railwatch_sample 0.01, only: :index`,
 `railwatch_never_sample only: :ping`.
 

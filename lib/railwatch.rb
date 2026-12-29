@@ -161,10 +161,13 @@ module Railwatch
       # buffered before the parent is built and the tree is shipped. Stopped
       # either way: a profiler left running would outlive the execution.
       profiled = exe.profiler_handle && ship_profile(exe, shipping)
+      summary_only = false
       parent = nil
       if parent_type && (shipping || exe.exception_sampled || parent_type == :scheduled_task)
         fields.merge!(yield) if block_given?
         group ||= fields.delete(:group)
+        # Only here is a request's final status known.
+        summary_only = shipping && !ship_details?(exe, status: fields[:status_code])
         fields[:tail_sampled] = true if tail
         fields[:profiled] = true if profiled
         # What the tree lost to its own buffer (Execution#buffer), so the
@@ -174,6 +177,10 @@ module Railwatch
           fields[:dropped_records] = exe.dropped_records
           fields[:dropped_bytes] = exe.dropped_bytes
         end
+        if summary_only
+          omitted = exe.records.count { |record| detail?(record) }
+          fields[:details_omitted] = omitted if omitted.positive?
+        end
         parent = build_parent(parent_type, exe, group: group, **fields)
       end
       if shipping
@@ -181,7 +188,9 @@ module Railwatch
         # entity's final reference, which a tenant bound after the entity was
         # resolved will have changed.
         Subscribers::Users.commit_execution!(exe) if exe.pending_users
-        exe.each_record { |record, bytes| reporter.write(record, bytes) }
+        exe.each_record do |record, bytes|
+          reporter.write(record, bytes) unless summary_only && detail?(record)
+        end
         if exe.dropped_records.positive?
           reporter.buffer.account_dropped(exe.dropped_records, bytes: exe.dropped_bytes)
         end
@@ -267,6 +276,17 @@ module Railwatch
 
     def dont_sample
       Current.execution&.sampled = false
+    end
+
+    # Always ship this execution's own record, with its true count, duration,
+    # status and counters, but its children (queries, cache events, logs, ...)
+    # for only `rate` of them. For a route called so often that its details
+    # drown everything else, where `sample` would also make its request count
+    # wrong. The details still ship whenever they are worth reading: see
+    # ship_details?.
+    def sample_details(rate)
+      exe = Current.execution or return
+      exe.details_sampled = rate.to_f >= 1.0 || (rate.to_f > 0.0 && Random.rand < rate.to_f)
     end
 
     # Tail sampling: keep this execution (and everything buffered for it)
@@ -516,6 +536,28 @@ module Railwatch
 
       slow = config.tail_sample_slow_ms
       !slow.nil? && exe.duration >= slow * 1_000
+    end
+
+    # Whether a shipping execution's children go with it. Only an execution
+    # that `sample_details` rolled out leaves them behind, and only when it
+    # was routine: not kept, not refused, not slow, no exception (handled or
+    # not) and nothing logged at warn or above. Read from what the execution
+    # itself remembers, not from its buffer: an unhandled exception is written
+    # past the buffer, and a full buffer refuses the warning.
+    def ship_details?(exe, status:)
+      return true unless exe.details_sampled == false
+      return true if exe.keep || exe.warned || exe.counters[:exceptions].positive?
+      return true if status.to_i >= 400
+
+      slow = config.tail_sample_slow_ms
+      !slow.nil? && exe.duration >= slow * 1_000
+    end
+
+    # A child that is only worth having with its execution's others. A user or
+    # a session means something by itself, and a profile was picked to be kept.
+    def detail?(record)
+      type = record[:t].to_sym
+      type != :profile && !STANDALONE_TYPES.include?(type)
     end
 
     # Starts the process-global sampling profiler for this execution. Only

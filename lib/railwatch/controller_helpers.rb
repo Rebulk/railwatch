@@ -13,6 +13,14 @@ module Railwatch
         before_action(**options) { Railwatch.sample(rate) }
       end
 
+      # railwatch_sample_details 0.05, only: :heartbeat
+      #
+      # Every request is still recorded; its queries, cache events and the
+      # rest are for `rate` of the routine ones (Railwatch.sample_details).
+      def railwatch_sample_details(rate, **options)
+        before_action(**options) { Railwatch.sample_details(rate) }
+      end
+
       def railwatch_never_sample(**options)
         before_action(**options) { Railwatch.dont_sample }
       end
