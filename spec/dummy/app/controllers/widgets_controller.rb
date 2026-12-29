@@ -1,6 +1,5 @@
 class WidgetsController < ApplicationController
   railwatch_sample 0.0, only: :sampled
-  railwatch_sample_details 0.0, only: :heartbeat
 
   def index
     # N+1 on purpose: each widget loads its gadget.
@@ -52,20 +51,6 @@ class WidgetsController < ApplicationController
 
   def sampled
     render plain: "unsampled"
-  end
-
-  # A device's check-in: the param picks what went wrong with it, if anything.
-  def heartbeat
-    Widget.count
-    case params[:trouble]
-    when "warning" then Rails.logger.warn("could not push")
-    when "handled" then Rails.error.handle { raise "swallowed" }
-    when "kept" then Railwatch.keep!
-    when "refused" then return head :unprocessable_entity
-    when "raised" then raise ArgumentError, "kaboom"
-    end
-    Rails.logger.info("checked in")
-    render plain: "ok"
   end
 
   def ignored

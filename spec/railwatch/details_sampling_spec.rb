@@ -2,7 +2,7 @@
 
 require "spec_helper"
 
-# WidgetsController#heartbeat is railwatch_sample_details 0.0: no routine
+# HeartbeatsController#heartbeat is railwatch_sample_details 0.0: no routine
 # request keeps its children.
 RSpec.describe "details sampling", type: :request do
   after { Railwatch.config.tail_sample_slow_ms = nil }
