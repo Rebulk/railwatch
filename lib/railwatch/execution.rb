@@ -32,6 +32,8 @@ module Railwatch
     # false once Railwatch.sample_details rolled this execution's children
     # out; nil (uninitialized, like the above) when nothing asked.
     attr_accessor :details_sampled
+    # true once something was logged at warn or above during it.
+    attr_accessor :warned
     # Set only when this execution started the process-global sampling
     # profiler (Railwatch.start_profile): the backend handle, plus whether the
     # head profile_sample roll -- rather than profile_slow_ms -- is what

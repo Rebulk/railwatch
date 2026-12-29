@@ -16,10 +16,9 @@ module Railwatch
       # railwatch_sample_details 0.05, only: :heartbeat
       #
       # Every request is still recorded; its queries, cache events and the
-      # rest are for `rate` of the routine ones. Decided after the action, so
-      # a refusal (a halted callback, any status but 2xx) keeps its details.
+      # rest are for `rate` of the routine ones (Railwatch.sample_details).
       def railwatch_sample_details(rate, **options)
-        after_action(**options) { Railwatch.sample_details(rate) if response.successful? }
+        before_action(**options) { Railwatch.sample_details(rate) }
       end
 
       def railwatch_never_sample(**options)

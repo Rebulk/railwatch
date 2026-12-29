@@ -7,6 +7,10 @@ require "spec_helper"
 RSpec.describe "details sampling", type: :request do
   after { Railwatch.config.tail_sample_slow_ms = nil }
 
+  def finish_command
+    Railwatch.finish_execution(:command, group: "g", class: "Rake::Task", name: "demo", command: "rake demo", exit_code: 0)
+  end
+
   it "records every routine request with its counters, and none of its children" do
     3.times { get "/heartbeat" }
 
@@ -47,12 +51,46 @@ RSpec.describe "details sampling", type: :request do
     expect(railwatch_records).to be_empty
   end
 
+  # The record of an unhandled exception is written past the buffer.
+  it "ships the whole tree of a job or command that raised" do
+    Railwatch.start_execution(source: :command, sample_kind: :commands)
+    Railwatch.sample_details(0.0)
+    Widget.count
+    Railwatch::Subscribers::Exceptions.capture(ArgumentError.new("kaboom"), handled: false, severity: :error)
+    finish_command
+
+    expect(railwatch_records(:query)).not_to be_empty
+    expect(railwatch_records(:command).sole).not_to have_key(:details_omitted)
+  end
+
+  it "ships what a full buffer still holds when the warning came too late to fit" do
+    Railwatch.start_execution(source: :command, sample_kind: :commands)
+    Railwatch.sample_details(0.0)
+    Widget.count
+    allow(Railwatch.execution).to receive(:recording?).and_return(false)
+    Railwatch::Subscribers::Logs.write("warn", "could not push")
+    finish_command
+
+    expect(railwatch_records(:query)).not_to be_empty
+  end
+
+  it "keeps a profile, which was picked to be kept, and says so" do
+    Railwatch.start_execution(source: :command, sample_kind: :commands)
+    Railwatch.sample_details(0.0)
+    Widget.count
+    Railwatch.record(:profile, profiler: "stackprof", samples: 1, stacks: "a 1")
+    finish_command
+
+    expect(railwatch_records(:profile).size).to eq(1)
+    expect(railwatch_records(:query)).to be_empty
+  end
+
   it "keeps a user entity, which means something without its request" do
     Railwatch.start_execution(source: :command, sample_kind: :commands)
     Railwatch.sample_details(0.0)
     Railwatch.record(:user, id: "7", name: "Ann")
     Railwatch.record(:log, level: "info", message: "routine", tags: [], context: "{}")
-    Railwatch.finish_execution(:command, group: "g", class: "Rake::Task", name: "demo", command: "rake demo", exit_code: 0)
+    finish_command
 
     expect(railwatch_records(:user).size).to eq(1)
     expect(railwatch_records(:log)).to be_empty

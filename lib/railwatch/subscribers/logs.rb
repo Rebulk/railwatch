@@ -9,6 +9,8 @@ module Railwatch
       extend Base
 
       LEVELS = %w[debug info warn error fatal unknown].freeze
+      # What keeps an execution's details (Railwatch.ship_details?).
+      NOTABLE_LEVELS = %w[warn error fatal unknown].freeze
       # Computed once so the hot log record doesn't look this up per call.
       LOG_VERSION = Record::VERSIONS.fetch(:log)
       # Lines Rails itself logs per request/job; the request and job records
@@ -107,6 +109,7 @@ module Railwatch
         text = text.gsub(/\e\[[\d;]*m/, "") if text.include?("\e")
         return if text.start_with?("[railwatch]") || framework_noise?(text)
         exe.count(:logs)
+        exe.warned = true if NOTABLE_LEVELS.include?(level)
         return unless recording?
         # Rails' own lines repeat the URLs the request record cleans:
         # "Redirected to <target>", the routing error's quoted path. So

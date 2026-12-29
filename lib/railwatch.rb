@@ -161,11 +161,13 @@ module Railwatch
       # buffered before the parent is built and the tree is shipped. Stopped
       # either way: a profiler left running would outlive the execution.
       profiled = exe.profiler_handle && ship_profile(exe, shipping)
-      summary_only = shipping && !ship_details?(exe)
+      summary_only = false
       parent = nil
       if parent_type && (shipping || exe.exception_sampled || parent_type == :scheduled_task)
         fields.merge!(yield) if block_given?
         group ||= fields.delete(:group)
+        # Only here is a request's final status known.
+        summary_only = shipping && !ship_details?(exe, status: fields[:status_code])
         fields[:tail_sampled] = true if tail
         fields[:profiled] = true if profiled
         # What the tree lost to its own buffer (Execution#buffer), so the
@@ -176,7 +178,7 @@ module Railwatch
           fields[:dropped_bytes] = exe.dropped_bytes
         end
         if summary_only
-          omitted = exe.records.count { |record| !standalone?(record) }
+          omitted = exe.records.count { |record| detail?(record) }
           fields[:details_omitted] = omitted if omitted.positive?
         end
         parent = build_parent(parent_type, exe, group: group, **fields)
@@ -187,7 +189,7 @@ module Railwatch
         # resolved will have changed.
         Subscribers::Users.commit_execution!(exe) if exe.pending_users
         exe.each_record do |record, bytes|
-          reporter.write(record, bytes) if !summary_only || standalone?(record)
+          reporter.write(record, bytes) unless summary_only && detail?(record)
         end
         if exe.dropped_records.positive?
           reporter.buffer.account_dropped(exe.dropped_records, bytes: exe.dropped_bytes)
@@ -538,27 +540,24 @@ module Railwatch
 
     # Whether a shipping execution's children go with it. Only an execution
     # that `sample_details` rolled out leaves them behind, and only when it
-    # was routine: not kept, not slow, and with no exception (handled or not)
-    # and no log line at warn or above.
-    def ship_details?(exe)
+    # was routine: not kept, not refused, not slow, no exception (handled or
+    # not) and nothing logged at warn or above. Read from what the execution
+    # itself remembers, not from its buffer: an unhandled exception is written
+    # past the buffer, and a full buffer refuses the warning.
+    def ship_details?(exe, status:)
       return true unless exe.details_sampled == false
-      return true if exe.keep || exe.exception_sampled
+      return true if exe.keep || exe.warned || exe.counters[:exceptions].positive?
+      return true if status.to_i >= 400
 
       slow = config.tail_sample_slow_ms
-      return true if slow && exe.duration >= slow * 1_000
-
-      exe.records.any? do |record|
-        record[:t] == "exception" || (record[:t] == "log" && NOTABLE_LOG_LEVELS.include?(record[:level]))
-      end
+      !slow.nil? && exe.duration >= slow * 1_000
     end
 
-    NOTABLE_LOG_LEVELS = %w[warn error fatal unknown].freeze
-    private_constant :NOTABLE_LOG_LEVELS
-
-    # A record that means something without its execution (a user, a session)
-    # is not one of its details.
-    def standalone?(record)
-      STANDALONE_TYPES.include?(record[:t].to_sym)
+    # A child that is only worth having with its execution's others. A user or
+    # a session means something by itself, and a profile was picked to be kept.
+    def detail?(record)
+      type = record[:t].to_sym
+      type != :profile && !STANDALONE_TYPES.include?(type)
     end
 
     # Starts the process-global sampling profiler for this execution. Only
