@@ -6,6 +6,8 @@
      filled in by the release commit, which is also the only commit that
      touches lib/railwatch/version.rb and Gemfile.lock. See CONTRIBUTING.md. -->
 
+## 1.7.0 (2026-12-29)
+
 - **`railwatch_sample_details 0.05, only: :heartbeat`** (and
   `Railwatch.sample_details(rate)`) records every request but ships the
   queries, cache events, logs and other children of only that share of the
