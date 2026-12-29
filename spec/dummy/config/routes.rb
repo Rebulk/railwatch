@@ -13,6 +13,7 @@ Rails.application.routes.draw do
   get "enqueue", to: "widgets#enqueue"
   get "inertia", to: "widgets#inertia"
   get "sampled", to: "widgets#sampled"
+  get "heartbeat", to: "widgets#heartbeat"
   get "ignored", to: "widgets#ignored"
   get "many", to: "widgets#many"
   get "storage", to: "widgets#storage"

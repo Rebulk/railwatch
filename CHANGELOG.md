@@ -6,6 +6,16 @@
      filled in by the release commit, which is also the only commit that
      touches lib/railwatch/version.rb and Gemfile.lock. See CONTRIBUTING.md. -->
 
+- **`railwatch_sample_details 0.05, only: :heartbeat`** (and
+  `Railwatch.sample_details(rate)`) records every request but ships the
+  queries, cache events, logs and other children of only that share of the
+  routine ones. For a route called every second: its count, timings and
+  statuses stay exact, unlike with `railwatch_sample`, without its details
+  drowning everything else. A request that is slow, refused, kept with
+  `Railwatch.keep!`, or that reported an exception or logged a warning
+  always ships whole. A parent sent alone says how many records it left
+  behind in `details_omitted`.
+
 ## 1.6.7 (2026-11-27)
 
 - Security: **rake arguments and inline `rails runner` code are cleaned
